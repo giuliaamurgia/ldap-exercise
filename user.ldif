@@ -1,0 +1,8 @@
+dn: cn=Giulia Murgia,ou=people,dc=di,dc=unito,dc=it
+objectclass: inetOrgPerson
+cn: Giulia Murgia
+cn: Murgia Giulia
+sn: Giulia
+uid: murgia
+userPassword: prova
+mail: murgia@di.unito.it

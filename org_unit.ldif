@@ -1,3 +1,0 @@
-dn: ou=people,dc=di,dc=unito,dc=it
-objectClass: organizationalUnit
-ou: people

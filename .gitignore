@@ -1,0 +1,25 @@
+# Certificati generati automaticamente da setup.sh
+certs/*.key
+certs/*.crt
+certs/*.csr
+certs/*.p12
+certs/ca.srl
+
+# File LDIF generati automaticamente
+certs/upload_cert_*.ldif
+
+# File temporanei del sistema
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+
+# IDE e editor
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Log files
+*.log

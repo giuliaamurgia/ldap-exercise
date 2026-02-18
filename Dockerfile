@@ -10,5 +10,11 @@ RUN apt-get update && \
 # Copia la configurazione SSL personalizzata
 COPY default-ssl.conf /etc/apache2/sites-available/default-ssl.conf
 
+# Configura Apache per ascoltare sulla porta 8443
+RUN echo "Listen 8443" >> /etc/apache2/ports.conf
+
 # Attiva il sito SSL di default
 RUN a2ensite default-ssl
+
+# Imposta variabile ambiente per LDAP
+ENV LDAP_HOST=ldap-host

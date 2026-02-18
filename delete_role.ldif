@@ -1,3 +1,0 @@
-dn: cn=Giulia Murgia,ou=people,dc=di,dc=unito,dc=it
-changetype: modify
-delete: employeeType

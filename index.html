@@ -1,31 +1,40 @@
-<!DOCTYPE html>
-<html lang="it">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <title>Portale Unificato</title>
+    <title>LDAP Laboratorio - Login</title>
     <style>
-        body { font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); height: 100vh; display: flex; justify-content: center; align-items: center; margin: 0; }
-        .container { background: white; padding: 3rem; border-radius: 15px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3); max-width: 400px; width: 100%; }
-        h1 { color: #333; margin-bottom: 2rem; }
-        .btn { display: block; width: 100%; padding: 15px; margin: 10px 0; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer; transition: transform 0.2s; text-decoration: none; color: white; box-sizing: border-box; }
-        .btn:hover { transform: translateY(-3px); }
-        .btn-pass { background-color: #f0932b; }
-        .btn-cert { background-color: #6c5ce7; }
-        .icon { font-size: 1.2rem; margin-right: 10px; }
+        .box { border: 1px solid #ccc; padding: 20px; margin: 20px; border-radius: 8px; }
+        h2 { color: #333; }
     </style>
 </head>
 <body>
-    <div class="container">
-        <h1>🔐 Portale Sicuro</h1>
-        <p>Scegli il metodo di autenticazione:</p>
-        
-        <a href="form.html" class="btn btn-pass">
-            <span class="icon">🔑</span> Password
-        </a>
-        
-        <a href="SSL_client_auth.php" class="btn btn-cert">
-            <span class="icon">🪪</span> Smart Card / SSL
-        </a>
+    <h1>Sistemi di Autenticazione LDAP</h1>
+
+    <div class="box">
+        <h2>Web App 1: Autenticazione con Password</h2>
+        <p>Obiettivi 1 + 3: Username/Password + Role-based authorization</p>
+        <form action="http://localhost/password_auth.php" method="get">
+            Username (UID): <input type="text" name="name" /><br><br>
+            Password: <input type="password" name="password" /><br><br>
+            <input type="submit" value="Login con Password" />
+        </form>
+    </div>
+
+    <div class="box">
+        <h2>Web App 2: Autenticazione con Certificato SSL</h2>
+        <p>Obiettivi 2 + 3: SSL Client Certificate + Role-based authorization</p>
+        <p>Assicurati di aver importato il certificato nel browser.</p>
+        <form action="https://localhost:9443/SSL_client_auth.php" method="get">
+            <input type="submit" value="Accedi tramite Certificato SSL" />
+        </form>
+    </div>
+
+    <div class="box">
+        <h2>Bonus: Multi-Factor Authentication</h2>
+        <p>Autenticazione a 2 fattori: Certificato SSL + Password</p>
+        <form action="https://localhost:9443/ssl/mfa.php" method="get">
+            <input type="hidden" name="step" value="1" />
+            <input type="submit" value="Accedi con Multi-Fattore" />
+        </form>
     </div>
 </body>
 </html>

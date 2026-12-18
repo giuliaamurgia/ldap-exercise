@@ -11,11 +11,12 @@
  */
 
 $RUOLO_RICHIESTO = "administrator";
+$escape = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 // Render the HTML header
-echo '<html><head><title>Autenticazione SSL</title>';
+echo '<html><head><title>SSL Authentication</title>';
 echo '<style>.box{border:1px solid #ccc;padding:20px;margin:20px;border-radius:8px;} h2{color:#333;}</style></head><body>';
-echo '<h1>Web App 2: Autenticazione Certificato SSL</h1><div class="box">';
+echo '<h1>Web App 2: SSL Certificate Authentication</h1><div class="box">';
 
 /**
  * OBJECTIVE 2: SSL CLIENT CERTIFICATE AUTHENTICATION
@@ -29,33 +30,34 @@ echo '<h1>Web App 2: Autenticazione Certificato SSL</h1><div class="box">';
 $client_cn = $_SERVER['SSL_CLIENT_S_DN_CN'] ?? null;
 
 if (!$client_cn) {
-    die("<h2 style='color:red'>Errore: Certificato Non Fornito</h2>
-        <p>Questa applicazione richiede un certificato client valido.</p>
-        <p>Assicurati di aver importato <b>user.p12</b> nel browser (password: prova).</p>
-        <a href='index.html'>Torna alla Home</a></div></body></html>");
+    die("<h2 style='color:red'>Error: No Certificate Provided</h2>
+        <p>This application requires a valid client certificate.</p>
+        <p>Make sure you have imported <b>user.p12</b> into your browser (password: prova).</p>
+        <a href='index.html'>Back to Home</a></div></body></html>");
 }
 
 // Connect to LDAP
 $ldap_host = getenv('LDAP_HOST') ?: 'localhost';
-$conn = ldap_connect($ldap_host, 389) or die("Errore connessione LDAP");
+$conn = ldap_connect($ldap_host, 3890) or die("LDAP connection error");
 ldap_set_option($conn, LDAP_OPT_PROTOCOL_VERSION, 3);
 
 // Bind as the administrator
 if (!ldap_bind($conn, "cn=admin,dc=di,dc=unito,dc=it", "secret")) {
-    die("Errore bind amministrativo");
+    die("LDAP administrator bind failed");
 }
 
 /**
  * IDENTITY VERIFICATION
  * Find an LDAP user with the same CN as the certificate
  */
-$search = ldap_search($conn, "dc=di,dc=unito,dc=it", "(cn=$client_cn)", ["dn", "cn", "employeetype", "mail"]);
+$filter_cn = ldap_escape($client_cn, '', LDAP_ESCAPE_FILTER);
+$search = ldap_search($conn, "dc=di,dc=unito,dc=it", "(cn=$filter_cn)", ["dn", "cn", "employeetype", "mail"]);
 $info = ldap_get_entries($conn, $search);
 
 if ($info["count"] == 0) {
-    echo "<h2 style='color:red'>Utente Sconosciuto</h2>";
-    echo "<p>Il certificato è valido ma il CN <b>$client_cn</b> non è registrato in LDAP.</p>";
-    echo "<a href='index.html'>Torna alla Home</a></div></body></html>";
+    echo "<h2 style='color:red'>Unknown User</h2>";
+    echo "<p>The certificate is valid, but CN <b>" . $escape($client_cn) . "</b> is not registered in LDAP.</p>";
+    echo "<a href='index.html'>Back to Home</a></div></body></html>";
     exit;
 }
 
@@ -65,10 +67,10 @@ if ($info["count"] == 0) {
  */
 $ldap_cn = $info[0]['cn'][0];
 if ($ldap_cn !== $client_cn) {
-    echo "<h2 style='color:red'>Errore: CN Non Corrispondente</h2>";
-    echo "<p>CN certificato: <b>$client_cn</b></p>";
-    echo "<p>CN LDAP: <b>$ldap_cn</b></p>";
-    echo "<a href='index.html'>Torna alla Home</a></div></body></html>";
+    echo "<h2 style='color:red'>Error: CN Mismatch</h2>";
+    echo "<p>Certificate CN: <b>" . $escape($client_cn) . "</b></p>";
+    echo "<p>LDAP CN: <b>" . $escape($ldap_cn) . "</b></p>";
+    echo "<a href='index.html'>Back to Home</a></div></body></html>";
     exit;
 }
 
@@ -79,27 +81,27 @@ if ($ldap_cn !== $client_cn) {
 $role = $info[0]['employeetype'][0] ?? 'nessuno';
 
 if ($role !== $RUOLO_RICHIESTO) {
-    echo "<h2 style='color:orange'>Accesso Negato - Ruolo Insufficiente</h2>";
-    echo "<p>Il tuo ruolo: <b>$role</b></p>";
-    echo "<p>Ruolo richiesto: <b>$RUOLO_RICHIESTO</b></p>";
-    echo "<a href='index.html'>Torna alla Home</a></div></body></html>";
+    echo "<h2 style='color:orange'>Access Denied - Insufficient Role</h2>";
+    echo "<p>Your role: <b>" . $escape($role) . "</b></p>";
+    echo "<p>Required role: <b>" . $escape($RUOLO_RICHIESTO) . "</b></p>";
+    echo "<a href='index.html'>Back to Home</a></div></body></html>";
     exit;
 }
 
 // SSL authentication and authorization succeeded
-echo "<h2 style='color:green'>✓ Accesso Consentito (SSL Client Certificate)</h2>";
-echo "<p><b>Identità verificata tramite certificato SSL</b></p>";
+echo "<h2 style='color:green'>✓ Access Granted (SSL Client Certificate)</h2>";
+echo "<p><b>Identity verified using SSL client certificate</b></p>";
 echo "<hr>";
-echo "<h3>Informazioni Certificato</h3>";
-echo "<p><b>Common Name (CN):</b> $client_cn</p>";
-echo "<p><b>Issuer:</b> " . ($_SERVER['SSL_CLIENT_I_DN'] ?? 'N/A') . "</p>";
+echo "<h3>Certificate Information</h3>";
+echo "<p><b>Common Name (CN):</b> " . $escape($client_cn) . "</p>";
+echo "<p><b>Issuer:</b> " . $escape($_SERVER['SSL_CLIENT_I_DN'] ?? 'N/A') . "</p>";
 echo "<hr>";
-echo "<h3>Informazioni Utente LDAP</h3>";
-echo "<p><b>DN:</b> " . $info[0]['dn'] . "</p>";
-echo "<p><b>Common Name:</b> " . $info[0]['cn'][0] . "</p>";
-echo "<p><b>Email:</b> " . ($info[0]['mail'][0] ?? 'N/A') . "</p>";
-echo "<p><b>Ruolo:</b> <span style='color:green'>$role</span></p>";
-echo "<br><a href='index.html'>Torna alla Home</a>";
+echo "<h3>LDAP User Information</h3>";
+echo "<p><b>DN:</b> " . $escape($info[0]['dn']) . "</p>";
+echo "<p><b>Common Name:</b> " . $escape($info[0]['cn'][0]) . "</p>";
+echo "<p><b>Email:</b> " . $escape($info[0]['mail'][0] ?? 'N/A') . "</p>";
+echo "<p><b>Role:</b> <span style='color:green'>" . $escape($role) . "</span></p>";
+echo "<br><a href='index.html'>Back to Home</a>";
 
 ldap_close($conn);
 echo "</div></body></html>";

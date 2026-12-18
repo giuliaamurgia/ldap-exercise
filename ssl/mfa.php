@@ -8,11 +8,12 @@
 
 // Read request parameters
 $mfa_step = $_GET['step'] ?? '1';
-$password = $_GET['password'] ?? '';
+$password = $_POST['password'] ?? '';
+$escape = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 // Connect to LDAP
 $ldap_host = getenv('LDAP_HOST') ?: 'localhost';
-$conn = ldap_connect($ldap_host, "389") or die("Could not connect to server");
+$conn = ldap_connect($ldap_host, "3890") or die("Could not connect to server");
 ldap_set_option($conn, LDAP_OPT_PROTOCOL_VERSION, 3);
 
 // STEP 1: Display the password form
@@ -20,7 +21,7 @@ if ($mfa_step == '1') {
     $client_cn = $_SERVER['SSL_CLIENT_S_DN_CN'] ?? null;
     
     if (!$client_cn) {
-        die("Certificato non fornito");
+        die("No certificate provided");
     }
     ?>
     <!DOCTYPE html>
@@ -33,17 +34,16 @@ if ($mfa_step == '1') {
         </style>
     </head>
     <body>
-        <h1 style="text-align:center">Autenticazione Multi-Fattore</h1>
+        <h1 style="text-align:center">Multi-Factor Authentication</h1>
         <div class="box">
-            <h2 style='color:green'>Certificato Verificato</h2>
-            <p>Identità dal certificato: <b><?php echo htmlspecialchars($client_cn); ?></b></p>
+            <h2 style='color:green'>Certificate Verified</h2>
+            <p>Certificate identity: <b><?php echo $escape($client_cn); ?></b></p>
             <hr>
-            <h3>Step 2: Inserisci la Password</h3>
-            <p>Per completare l'autenticazione, inserisci la tua password LDAP.</p>
-            <form action="mfa.php" method="get">
-                <input type="hidden" name="step" value="2" />
+            <h3>Step 2: Enter Your Password</h3>
+            <p>To complete authentication, enter your LDAP password.</p>
+            <form action="mfa.php?step=2" method="post">
                 Password: <input type="password" name="password" required /><br><br>
-                <input type="submit" value="Completa Autenticazione" />
+                <input type="submit" value="Complete Authentication" />
             </form>
         </div>
     </body>
@@ -57,17 +57,18 @@ if ($mfa_step == '2' && $password) {
     $client_cn = $_SERVER['SSL_CLIENT_S_DN_CN'] ?? null;
     
     if (!$client_cn) {
-        die("Certificato non fornito");
+        die("No certificate provided");
     }
     
     ldap_bind($conn, "cn=admin,dc=di,dc=unito,dc=it", "secret");
     
     // Find the user by CN
-    $result = ldap_search($conn, "dc=di,dc=unito,dc=it", "(cn=$client_cn)");
+    $filter_cn = ldap_escape($client_cn, '', LDAP_ESCAPE_FILTER);
+    $result = ldap_search($conn, "dc=di,dc=unito,dc=it", "(cn=$filter_cn)");
     $info = ldap_get_entries($conn, $result);
     
     if ($info["count"] == 0) {
-        die("Utente non trovato in LDAP");
+        die("User not found in LDAP");
     }
     
     $entry = $info[0];
@@ -75,12 +76,12 @@ if ($mfa_step == '2' && $password) {
     
     // Verify the password with an LDAP bind
     if (!@ldap_bind($conn, $user_dn, $password)) {
-        die("Password errata");
+        die("Incorrect password");
     }
     
     // Re-bind as the administrator to read user data
     ldap_bind($conn, "cn=admin,dc=di,dc=unito,dc=it", "secret");
-    $result = ldap_search($conn, "dc=di,dc=unito,dc=it", "(cn=$client_cn)");
+    $result = ldap_search($conn, "dc=di,dc=unito,dc=it", "(cn=$filter_cn)");
     $info = ldap_get_entries($conn, $result);
     $entry = $info[0];
     
@@ -88,7 +89,7 @@ if ($mfa_step == '2' && $password) {
     $ldap_role = $entry['employeetype'][0] ?? 'none';
     
     if ($ldap_role !== "administrator") {
-        die("Ruolo insufficiente. Richiesto: administrator");
+        die("Insufficient role. Required: administrator");
     }
     
     ldap_close($conn);
@@ -102,18 +103,18 @@ if ($mfa_step == '2' && $password) {
         </style>
     </head>
     <body>
-        <h1>Accesso Consentito (Multi-Fattore)</h1>
+        <h1>Access Granted (Multi-Factor Authentication)</h1>
         <div class="box">
-            <h2>Dati Utente</h2>
+            <h2>User Information</h2>
             <?php
-            echo "dn is: ". $entry["dn"] ."<br>";
-            echo "first cn is: ". $entry["cn"][0] ."<br>";
-            echo "first email address is: ". ($entry["mail"][0] ?? 'N/A') ."<br>";
-            echo "role is: ". $ldap_role ."<br>";
-            echo "<br><b style='color:green'>Autenticazione Multi-Fattore Completata</b>";
+            echo "DN: " . $escape($entry["dn"]) . "<br>";
+            echo "Common name: " . $escape($entry["cn"][0]) . "<br>";
+            echo "Email address: " . $escape($entry["mail"][0] ?? 'N/A') . "<br>";
+            echo "Role: " . $escape($ldap_role) . "<br>";
+            echo "<br><b style='color:green'>Multi-factor authentication complete</b>";
             ?>
             <br><br>
-            <a href="../index.html">Torna alla Home</a>
+            <a href="../index.html">Back to Home</a>
         </div>
     </body>
     </html>

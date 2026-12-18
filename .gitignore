@@ -1,6 +1,11 @@
 # Certificati e chiavi generati localmente da setup.sh
 certs/*
 !certs/.gitkeep
+*.key
+*.p12
+.env
+.env.*
+!.env.example
 
 # File LDIF generati automaticamente
 certs/upload_cert_*.ldif

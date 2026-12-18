@@ -1,33 +1,61 @@
 #!/bin/bash
+set -Eeuo pipefail
 
 echo "=== Setup LDAP Lab ==="
 echo ""
 
+if ! docker info >/dev/null 2>&1; then
+    echo "Error: Docker is not running or this user cannot access the Docker socket." >&2
+    echo "Start Docker with: sudo systemctl start docker" >&2
+    echo "To grant your user access: sudo usermod -aG docker \"$USER\"" >&2
+    echo "Then log out and back in. The docker group grants privileges equivalent to root." >&2
+    exit 1
+fi
+
 # 1. Start the LDAP container
-echo "[1/8] Avvio container LDAP..."
+echo "[1/8] Starting LDAP container..."
+LDAP_ADMIN_PASSWORD="secret"
+LDAP_IMAGE="osixia/openldap:2.6.15"
+LDAP_ADMIN_PASSWORD_HASH=$(docker run --rm "$LDAP_IMAGE" run -- openldap-ctl password hash "$LDAP_ADMIN_PASSWORD")
+
 docker run --name ldap-lab \
-    -p 389:389 \
-    -p 636:636 \
-    -e LDAP_ORGANISATION="Universita di Torino" \
-    -e LDAP_DOMAIN="di.unito.it" \
-    -e LDAP_ADMIN_PASSWORD="secret" \
-    --detach osixia/openldap:latest
+    -p 389:3890 \
+    -p 636:6360 \
+    -e OPENLDAP_BOOTSTRAP_ORGANIZATION="Universita di Torino" \
+    -e OPENLDAP_BOOTSTRAP_SUFFIX="dc=di,dc=unito,dc=it" \
+    -e OPENLDAP_BOOTSTRAP_DATA_ROOT_PASSWORD_HASHED="$LDAP_ADMIN_PASSWORD_HASH" \
+    --detach "$LDAP_IMAGE"
 
 # Wait for LDAP to become ready
-echo "Attendo che LDAP sia pronto..."
-sleep 5
+echo "Waiting for LDAP to become ready..."
+LDAP_READY=false
+for attempt in {1..30}; do
+    if docker exec ldap-lab ldapwhoami -x -H ldap://127.0.0.1:3890 \
+        -D "cn=admin,dc=di,dc=unito,dc=it" -w "$LDAP_ADMIN_PASSWORD" >/dev/null 2>&1; then
+        LDAP_READY=true
+        break
+    fi
+    sleep 2
+done
+
+if [[ "$LDAP_READY" != true ]]; then
+    docker logs --tail 50 ldap-lab >&2
+    echo "Error: LDAP did not become available within 60 seconds." >&2
+    exit 1
+fi
 
 # 2. Load LDAP data (organizational unit and users)
-echo "[2/8] Carico dati LDAP..."
-cat setup_ldap.ldif | docker exec -i ldap-lab ldapadd -x -D "cn=admin,dc=di,dc=unito,dc=it" -w secret
+echo "[2/8] Loading LDAP data..."
+docker exec -i ldap-lab ldapadd -x -H ldap://127.0.0.1:3890 \
+    -D "cn=admin,dc=di,dc=unito,dc=it" -w "$LDAP_ADMIN_PASSWORD" < setup_ldap.ldif
 
 # 3. Generate certificates
-echo "[3/8] Genero certificati CA e utente..."
+echo "[3/8] Generating CA and user certificates..."
 cd certs
 
 # Create the CA if it does not exist
 if [ ! -f ca.crt ]; then
-    echo "  - Creo Certificate Authority..."
+    echo "  - Creating certificate authority..."
     openssl genrsa -out ca.key 2048 2>/dev/null
     openssl req -x509 -new -nodes -key ca.key -sha256 -days 1024 -out ca.crt \
         -subj "/C=IT/ST=Italy/L=Torino/O=LabSecurity/CN=MyLabCA" 2>/dev/null
@@ -35,7 +63,7 @@ fi
 
 # Create the server certificate if it does not exist
 if [ ! -f server.crt ]; then
-    echo "  - Creo certificato server..."
+    echo "  - Creating server certificate..."
     openssl genrsa -out server.key 2048 2>/dev/null
     openssl req -new -key server.key -out server.csr \
         -subj "/C=IT/ST=Italy/L=Torino/O=LabSecurity/CN=localhost" 2>/dev/null
@@ -44,7 +72,7 @@ if [ ! -f server.crt ]; then
 fi
 
 # Read all users from the LDIF file
-echo "  - Genero certificati per tutti gli utenti..."
+echo "  - Generating certificates for all users..."
 grep "^dn: cn=" ../setup_ldap.ldif | grep "ou=people" | sed 's/dn: cn=\(.*\),ou=people.*/\1/' | while read USER_CN; do
     # Create a client certificate for the user
     USER_FILE=$(echo "$USER_CN" | tr ' ' '_' | tr '[:upper:]' '[:lower:]')
@@ -73,15 +101,16 @@ userCertificate;binary:: $USER_CERT_B64
 EOF
     
     # Upload the certificate to LDAP
-    cat upload_cert_${USER_FILE}.ldif | docker exec -i ldap-lab ldapmodify -x -D "cn=admin,dc=di,dc=unito,dc=it" -w secret
+    docker exec -i ldap-lab ldapmodify -x -H ldap://127.0.0.1:3890 \
+        -D "cn=admin,dc=di,dc=unito,dc=it" -w "$LDAP_ADMIN_PASSWORD" < upload_cert_${USER_FILE}.ldif
 done
 
-echo "[4/8] Certificati generati per tutti gli utenti"
+echo "[4/8] Certificates generated for all users"
 
 cd ..
 
 # 5. Build and start the Apache container with SSL
-echo "[5/8] Avvio Apache con supporto SSL..."
+echo "[5/8] Starting Apache with SSL support..."
 docker build -t ldap-webserver . 2>/dev/null
 
 docker run --name web-server \
@@ -94,19 +123,19 @@ docker run --name web-server \
     -d ldap-webserver
 
 echo ""
-echo "=== Setup completato! ==="
+echo "=== Setup complete! ==="
 echo ""
-echo "Certificati generati in certs/:"
+echo "Certificates generated in certs/:"
 echo "  - test_administrator.p12 (Test Administrator, password: prova)"
 echo "  - test_employee.p12 (Test Employee, password: prova)"
 echo "  - ca.crt (Certificate Authority)"
 echo ""
-echo "Server avviati:"
+echo "Servers started:"
 echo "  - HTTP:  http://localhost"
-echo "  - HTTPS: https://localhost (autenticazione password - NO certificato)"
-echo "  - HTTPS: https://localhost:9443 (autenticazione certificato SSL - RICHIEDE certificato)"
+echo "  - HTTPS: https://localhost (password authentication - no certificate)"
+echo "  - HTTPS: https://localhost:9443 (SSL certificate authentication - certificate required)"
 echo ""
-echo "Per importare il certificato in Firefox:"
-echo "  1. Authorities: Importa certs/ca.crt"
+echo "To import certificates in Firefox:"
+echo "  1. Authorities: Import certs/ca.crt"
 echo "  2. Your Certificates: Import certs/test_administrator.p12 or certs/test_employee.p12 (password: prova)"
 echo ""

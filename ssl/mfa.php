@@ -1,21 +1,21 @@
 <?php
 /**
- * MFA.PHP - Autenticazione Multi-Fattore (SSL + Password)
+ * MFA.PHP - Multi-Factor Authentication (SSL + Password)
  * 
- * Questo file gestisce l'autenticazione a due fattori nella directory /ssl/.
- * Apache garantisce che il certificato sia già stato verificato.
+ * This file handles two-factor authentication in the /ssl/ directory.
+ * Apache has already verified the client certificate.
  */
 
-// Parametri
+// Read request parameters
 $mfa_step = $_GET['step'] ?? '1';
 $password = $_GET['password'] ?? '';
 
-// CONNESSIONE LDAP
+// Connect to LDAP
 $ldap_host = getenv('LDAP_HOST') ?: 'localhost';
 $conn = ldap_connect($ldap_host, "389") or die("Could not connect to server");
 ldap_set_option($conn, LDAP_OPT_PROTOCOL_VERSION, 3);
 
-// STEP 1: Mostra form per password
+// STEP 1: Display the password form
 if ($mfa_step == '1') {
     $client_cn = $_SERVER['SSL_CLIENT_S_DN_CN'] ?? null;
     
@@ -52,7 +52,7 @@ if ($mfa_step == '1') {
     exit;
 }
 
-// STEP 2: Verifica password
+// STEP 2: Verify the password
 if ($mfa_step == '2' && $password) {
     $client_cn = $_SERVER['SSL_CLIENT_S_DN_CN'] ?? null;
     
@@ -62,7 +62,7 @@ if ($mfa_step == '2' && $password) {
     
     ldap_bind($conn, "cn=admin,dc=di,dc=unito,dc=it", "secret");
     
-    // Cerca utente per CN
+    // Find the user by CN
     $result = ldap_search($conn, "dc=di,dc=unito,dc=it", "(cn=$client_cn)");
     $info = ldap_get_entries($conn, $result);
     
@@ -73,18 +73,18 @@ if ($mfa_step == '2' && $password) {
     $entry = $info[0];
     $user_dn = $entry['dn'];
     
-    // Verifica password con bind
+    // Verify the password with an LDAP bind
     if (!@ldap_bind($conn, $user_dn, $password)) {
         die("Password errata");
     }
     
-    // Re-bind come admin per leggere dati
+    // Re-bind as the administrator to read user data
     ldap_bind($conn, "cn=admin,dc=di,dc=unito,dc=it", "secret");
     $result = ldap_search($conn, "dc=di,dc=unito,dc=it", "(cn=$client_cn)");
     $info = ldap_get_entries($conn, $result);
     $entry = $info[0];
     
-    // Controllo ruolo
+    // Check the user's role
     $ldap_role = $entry['employeetype'][0] ?? 'none';
     
     if ($ldap_role !== "administrator") {

@@ -2,23 +2,23 @@ dn: ou=people,dc=di,dc=unito,dc=it
 objectClass: organizationalUnit
 ou: people
 
-dn: cn=Giulia Murgia,ou=people,dc=di,dc=unito,dc=it
+dn: cn=Test Administrator,ou=people,dc=di,dc=unito,dc=it
 objectclass: inetOrgPerson
-cn: Giulia Murgia
-cn: Murgia Giulia
-sn: Giulia
-uid: murgia
+cn: Test Administrator
+cn: Administrator Test
+sn: Administrator
+uid: test.admin
 userPassword: prova
-mail: murgia@di.unito.it
+mail: admin@example.test
 employeeType: administrator
 
-dn: cn=Mario Rossi,ou=people,dc=di,dc=unito,dc=it
+dn: cn=Test Employee,ou=people,dc=di,dc=unito,dc=it
 objectclass: inetOrgPerson
-cn: Mario Rossi
-cn: Rossi Mario
-sn: Mario
-uid: rossi
+cn: Test Employee
+cn: Employee Test
+sn: Employee
+uid: test.employee
 userPassword: prova
-mail: rossi@di.unito.it
+mail: employee@example.test
 employeeType: employee
 

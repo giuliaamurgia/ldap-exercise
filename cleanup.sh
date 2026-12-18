@@ -2,12 +2,12 @@
 
 echo "=== Pulizia ambiente LDAP Lab ==="
 
-# Ferma e rimuovi container
+# Stop and remove containers
 echo "Fermo e rimuovo container..."
 docker stop ldap-lab web-server 2>/dev/null
 docker rm ldap-lab web-server 2>/dev/null
 
-# Rimuovi immagine
+# Remove the image
 docker rmi ldap-webserver 2>/dev/null
 
 echo "Pulizia completata!"

@@ -1,30 +1,30 @@
 <?php
 /**
- * WEB APP 2: AUTENTICAZIONE CON CERTIFICATO SSL CLIENT
+ * WEB APP 2: SSL CLIENT CERTIFICATE AUTHENTICATION
  * 
- * Implementa:
- * - Obiettivo 2: SSL Client Certificate authentication
- * - Obiettivo 3: Role-based authorization (employeeType = administrator)
+ * Implements:
+ * - Objective 2: SSL client certificate authentication
+ * - Objective 3: Role-based authorization (employeeType = administrator)
  * 
- * Porta: 8443 (HTTPS con SSLVerifyClient require)
- * Certificato SSL obbligatorio
+ * Port: 8443 (HTTPS with SSLVerifyClient require)
+ * A client certificate is required
  */
 
 $RUOLO_RICHIESTO = "administrator";
 
-// Header HTML
+// Render the HTML header
 echo '<html><head><title>Autenticazione SSL</title>';
 echo '<style>.box{border:1px solid #ccc;padding:20px;margin:20px;border-radius:8px;} h2{color:#333;}</style></head><body>';
 echo '<h1>Web App 2: Autenticazione Certificato SSL</h1><div class="box">';
 
 /**
- * OBIETTIVO 2: AUTENTICAZIONE SSL CLIENT CERTIFICATE
- * Apache con SSLVerifyClient require ha già verificato:
- * 1. Il certificato è firmato dalla nostra CA
- * 2. Il certificato non è scaduto
- * 3. La firma è valida
+ * OBJECTIVE 2: SSL CLIENT CERTIFICATE AUTHENTICATION
+ * Apache with SSLVerifyClient require has already verified that:
+ * 1. The certificate is signed by the trusted CA
+ * 2. The certificate has not expired
+ * 3. The certificate signature is valid
  * 
- * Ora estraiamo il Common Name (CN) dal certificato
+ * Extract the certificate's Common Name (CN)
  */
 $client_cn = $_SERVER['SSL_CLIENT_S_DN_CN'] ?? null;
 
@@ -35,19 +35,19 @@ if (!$client_cn) {
         <a href='index.html'>Torna alla Home</a></div></body></html>");
 }
 
-// Connessione LDAP
+// Connect to LDAP
 $ldap_host = getenv('LDAP_HOST') ?: 'localhost';
 $conn = ldap_connect($ldap_host, 389) or die("Errore connessione LDAP");
 ldap_set_option($conn, LDAP_OPT_PROTOCOL_VERSION, 3);
 
-// Bind amministrativo
+// Bind as the administrator
 if (!ldap_bind($conn, "cn=admin,dc=di,dc=unito,dc=it", "secret")) {
     die("Errore bind amministrativo");
 }
 
 /**
- * VERIFICA IDENTITÀ
- * Cerchiamo in LDAP un utente con lo stesso CN del certificato
+ * IDENTITY VERIFICATION
+ * Find an LDAP user with the same CN as the certificate
  */
 $search = ldap_search($conn, "dc=di,dc=unito,dc=it", "(cn=$client_cn)", ["dn", "cn", "employeetype", "mail"]);
 $info = ldap_get_entries($conn, $search);
@@ -60,8 +60,8 @@ if ($info["count"] == 0) {
 }
 
 /**
- * VERIFICA CORRISPONDENZA CN
- *  confrontare il CN del certificato con il CN nell'entry LDAP
+ * CN MATCH VERIFICATION
+ * Compare the certificate CN with the CN in the LDAP entry
  */
 $ldap_cn = $info[0]['cn'][0];
 if ($ldap_cn !== $client_cn) {
@@ -73,8 +73,8 @@ if ($ldap_cn !== $client_cn) {
 }
 
 /**
- * OBIETTIVO 3: AUTORIZZAZIONE BASATA SU RUOLO
- * Verifica che l'utente abbia il ruolo "administrator"
+ * OBJECTIVE 3: ROLE-BASED AUTHORIZATION
+ * Verify that the user has the "administrator" role
  */
 $role = $info[0]['employeetype'][0] ?? 'nessuno';
 
@@ -86,7 +86,7 @@ if ($role !== $RUOLO_RICHIESTO) {
     exit;
 }
 
-// SUCCESSO: Autenticazione SSL e autorizzazione completate
+// SSL authentication and authorization succeeded
 echo "<h2 style='color:green'>✓ Accesso Consentito (SSL Client Certificate)</h2>";
 echo "<p><b>Identità verificata tramite certificato SSL</b></p>";
 echo "<hr>";

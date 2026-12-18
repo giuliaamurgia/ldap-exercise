@@ -117,7 +117,7 @@ Impostazioni → Privacy e sicurezza → Certificati → Visualizza certificati
 → Spunta "Trust this CA to identify websites"
 
 ### 2. Importa certificato client
-Stessa finestra → Tab "Your Certificates" → Importa → certs/user.p12
+Stessa finestra → Tab "Your Certificates" → Importa → certs/test_administrator.p12
 → Password: **prova**
 
 ### 3. Riavvia Firefox
@@ -127,25 +127,23 @@ Stessa finestra → Tab "Your Certificates" → Importa → certs/user.p12
 ## Struttura File
 
 ```
-password_auth.php          # Web App 1: Autenticazione password (porta 80)
-SSL_client_auth.php        # Web App 2: Autenticazione SSL (porta 9443)
-ssl/mfa.php               # Bonus: Multi-Factor Authentication
-index.html                # Homepage con 3 form
-default-ssl.conf          # Configurazione Apache SSL (2 VirtualHost)
-Dockerfile                # Container Apache+PHP+LDAP
-setup.sh                  # Script setup automatico
-cleanup.sh                # Pulizia container
-user.ldif                 # Dati utente LDAP
-org_unit.ldif            # Organizational Unit LDAP
-add_role.ldif            # Aggiunta ruolo administrator
+password_auth.php          # Web App 1: Password authentication (port 80)
+SSL_client_auth.php        # Web App 2: SSL client authentication (port 9443)
+ssl/mfa.php                # Bonus: Multi-factor authentication
+index.html                 # Homepage with three login forms
+default-ssl.conf           # Apache SSL virtual hosts
+Dockerfile                 # Apache, PHP, and LDAP container image
+setup.sh                   # Automated environment setup
+cleanup.sh                 # Stop and remove lab containers
+setup_ldap.ldif            # LDAP organizational unit and demo users
 certs/
-  ca.crt                 # Certificate Authority
-  ca.key                 # Chiave CA
-  server.crt             # Certificato server
-  server.key             # Chiave server
-  user.crt               # Certificato client
-  user.key               # Chiave client
-  user.p12               # Certificato per browser (password: prova)
+  .gitkeep                # Keep the generated-certificate directory in Git
+  ca.crt                  # CA certificate (generated locally)
+  ca.key                  # CA private key (generated locally, ignored by Git)
+  server.crt              # Server certificate (generated locally)
+  server.key              # Server private key (generated locally, ignored by Git)
+  test_administrator.p12  # Administrator browser certificate (password: prova)
+  test_employee.p12       # Employee browser certificate (password: prova)
 ```
 
 ---
@@ -154,26 +152,26 @@ certs/
 
 ### Test Web App 1 (Password)
 ```bash
-curl "http://localhost/password_auth.php?name=giulia.murgia&password=secret"
+curl "http://localhost/password_auth.php?name=test.admin&password=prova"
 ```
 
 ### Test Web App 2 (SSL Certificate)
 ```bash
-curl -k --cert certs/user.crt --key certs/user.key https://localhost:9443/SSL_client_auth.php
+curl -k --cert certs/test_administrator.crt --key certs/test_administrator.key https://localhost:9443/SSL_client_auth.php
 ```
 
 ### Test Multi-Factor
 1. Browser: https://localhost:9443/ssl/mfa.php
 2. Seleziona certificato quando richiesto
-3. Inserisci password: secret
+3. Inserisci password: prova
 
 ---
 
 ## Credenziali Test
 
-- **Username**: giulia.murgia
-- **Password**: secret
-- **CN Certificato**: Giulia Murgia
+- **Username**: test.admin
+- **Password**: prova
+- **CN Certificato**: Test Administrator
 - **Ruolo**: administrator
 
 ---
@@ -211,5 +209,5 @@ Ferma e rimuove tutti i container e le immagini Docker create.
 **Soluzione**: Importa user.p12 in "Your Certificates" del browser
 
 **Problema**: "Password errata" in MFA
-**Soluzione**: La password è "secret" (senza virgolette)
+**Soluzione**: La password di test è "prova" (senza virgolette)
 

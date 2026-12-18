@@ -4,6 +4,8 @@
 
 **One directory. Three authentication paths.**
 
+Course exercise for **Sicurezza II**, Computer Science (Informatica), University of Turin (UniTO).
+
 A hands-on OpenLDAP and Apache lab for exploring password login, TLS client certificates, role checks, and multi-factor authentication.
 
 ![OpenLDAP 2.6.15](https://img.shields.io/badge/OpenLDAP-2.6.15-2563eb?style=flat-square)

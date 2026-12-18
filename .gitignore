@@ -1,9 +1,6 @@
-# Certificati generati automaticamente da setup.sh
-certs/*.key
-certs/*.crt
-certs/*.csr
-certs/*.p12
-certs/ca.srl
+# Certificati e chiavi generati localmente da setup.sh
+certs/*
+!certs/.gitkeep
 
 # File LDIF generati automaticamente
 certs/upload_cert_*.ldif
